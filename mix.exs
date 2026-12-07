@@ -238,7 +238,7 @@ defmodule AshAuthentication.MixProject do
 
       # Dev/test
       {:absinthe_plug, ">= 1.5.10", only: [:dev, :test]},
-      {:ash_graphql, ">= 1.13.0", only: [:dev, :test]},
+      {:ash_graphql, ">= 1.13.0", only: [:dev, :test], runtime: false},
       {:ash_json_api, ">= 1.8.0", only: [:dev, :test]},
       {:ash_postgres, ">= 2.16.0", optional: true},
       {:bandit, ">= 1.15.0", only: [:dev, :test]},
