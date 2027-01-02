@@ -130,17 +130,17 @@ defmodule AshAuthentication.TokenResource.ActionsTest do
   end
 
   describe "revoke/3 race protection" do
-    test "a second revoke of the same token returns an error (store_all_tokens?: true)" do
+    test "a stored single-use token rejects a second revocation" do
       user = build_user()
       token = user.__metadata__.token
 
-      assert :ok = Actions.revoke(Example.Token, token, store_all_tokens?: true)
+      assert :ok = Actions.revoke(Example.Token, token, single_use?: true)
 
       assert {:error, %InvalidToken{type: :revocation}} =
-               Actions.revoke(Example.Token, token, store_all_tokens?: true)
+               Actions.revoke(Example.Token, token, single_use?: true)
     end
 
-    test "a second revoke of the same token returns an error (store_all_tokens?: false)" do
+    test "an unstored single-use token rejects a second revocation" do
       user = build_user()
       token = user.__metadata__.token
 
@@ -151,10 +151,10 @@ defmodule AshAuthentication.TokenResource.ActionsTest do
       |> Ash.Query.filter(jti: jti)
       |> Ash.bulk_destroy!(:destroy, %{}, authorize?: false)
 
-      assert :ok = Actions.revoke(Example.Token, token, store_all_tokens?: false)
+      assert :ok = Actions.revoke(Example.Token, token, single_use?: true)
 
       assert {:error, %InvalidToken{type: :revocation}} =
-               Actions.revoke(Example.Token, token, store_all_tokens?: false)
+               Actions.revoke(Example.Token, token, single_use?: true)
     end
   end
 

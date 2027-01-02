@@ -301,13 +301,6 @@ defmodule AshAuthentication.Strategy.Password.Actions do
         options
         |> Keyword.put_new_lazy(:domain, fn -> Info.domain!(strategy.resource) end)
 
-      revoke_opts =
-        Keyword.put(
-          options,
-          :store_all_tokens?,
-          Info.authentication_tokens_store_all_tokens?(resource)
-        )
-
       user
       |> Changeset.new()
       |> Changeset.set_context(%{
@@ -316,9 +309,7 @@ defmodule AshAuthentication.Strategy.Password.Actions do
         }
       })
       |> Changeset.for_update(resettable.password_reset_action_name, params, options)
-      |> Changeset.after_action(&revoke_reset_token(&1, &2, resource, token, revoke_opts),
-        prepend?: true
-      )
+      |> Changeset.before_action(&revoke_reset_token(&1, resource, token, options))
       |> Ash.update()
     else
       {:error, %Changeset{} = changeset} -> {:error, changeset}
@@ -329,12 +320,22 @@ defmodule AshAuthentication.Strategy.Password.Actions do
   def reset(strategy, _params, _options) when is_struct(strategy, Password),
     do: {:error, NoSuchAction.exception(resource: strategy.resource, action: :reset, type: :read)}
 
-  defp revoke_reset_token(_changeset, record, resource, token, opts) do
+  # A reset token is single use. It was verified before the update, and nothing
+  # spans that check and the revocation, so the revocation itself has to be
+  # exclusive: of any number of concurrent resets with one token, only the one
+  # whose revocation matches goes on to update the user.
+  #
+  # The token is spent before the update, in the same transaction where the data
+  # layer has one, so a failed reset leaves it usable. Spending it first also
+  # means `log_out_everywhere`, which revokes the user's stored tokens once the
+  # password changes, finds it already revoked rather than revoking it before
+  # the reset could.
+  defp revoke_reset_token(changeset, resource, token, options) do
     token_resource = Info.authentication_tokens_token_resource!(resource)
 
-    case TokenResource.revoke(token_resource, token, opts) do
-      :ok -> {:ok, record}
-      {:error, reason} -> {:error, reason}
+    case TokenResource.revoke(token_resource, token, Keyword.put(options, :single_use?, true)) do
+      :ok -> changeset
+      {:error, reason} -> Changeset.add_error(changeset, reason)
     end
   end
 

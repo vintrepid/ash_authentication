@@ -283,11 +283,7 @@ defmodule AshAuthentication.TokenResource.Actions do
   """
   @spec revoke(Resource.t(), String.t(), keyword) :: :ok | {:error, any}
   def revoke(resource, token, opts \\ []) do
-    # Preserve the owned branch's explicit race-protection option for callers
-    # while using upstream's atomic conditional upsert for both storage modes.
-    legacy_single_use? = is_boolean(opts[:store_all_tokens?])
-    opts = Keyword.delete(opts, :store_all_tokens?)
-    {single_use?, opts} = Keyword.pop(opts, :single_use?, legacy_single_use?)
+    {single_use?, opts} = Keyword.pop(opts, :single_use?, false)
 
     with :ok <- assert_resource_has_extension(resource, TokenResource),
          {:ok, domain} <- Info.token_domain(resource),
@@ -353,7 +349,7 @@ defmodule AshAuthentication.TokenResource.Actions do
 
   If you have the token, you should use `revoke/2` instead.
 
-  Accepts the same `:store_all_tokens?` option as `revoke/3`.
+  Pass `:store_all_tokens?` to select the stored or unstored JTI path explicitly.
   """
   @spec revoke_jti(Resource.t(), String.t(), String.t(), keyword) ::
           :ok | {:error, any}

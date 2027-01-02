@@ -70,7 +70,7 @@ defmodule AshAuthentication.ForkSecurityRegressionTest do
            ]
   end
 
-  test "legacy explicit revocation modes retain exclusivity for stored and unstored tokens" do
+  test "explicit single-use revocation works for stored and unstored tokens" do
     for stored? <- [true, false] do
       user = build_user()
       token = user.__metadata__.token
@@ -82,10 +82,10 @@ defmodule AshAuthentication.ForkSecurityRegressionTest do
         |> Ash.bulk_destroy!(:destroy, %{}, authorize?: false)
       end
 
-      assert :ok = Actions.revoke(Example.Token, token, store_all_tokens?: stored?)
+      assert :ok = Actions.revoke(Example.Token, token, single_use?: true)
 
       assert {:error, %AshAuthentication.Errors.InvalidToken{type: :revocation}} =
-               Actions.revoke(Example.Token, token, store_all_tokens?: stored?)
+               Actions.revoke(Example.Token, token, single_use?: true)
     end
   end
 
@@ -118,8 +118,7 @@ defmodule AshAuthentication.ForkSecurityRegressionTest do
              Actions.revoke_jti(Example.Token, jti, subject, store_all_tokens?: true)
 
     for _ <- 1..2 do
-      assert :ok =
-               Actions.revoke(Example.Token, token, store_all_tokens?: true, single_use?: false)
+      assert :ok = Actions.revoke(Example.Token, token)
     end
   end
 
